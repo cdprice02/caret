@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ── Hermetic checks via the flake — zsh, bash, fish, cross-shell ────────────
+  nix-flake-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - run: nix flake check
+
+  # ── PowerShell (Linux/macOS via pwsh; Windows via built-in PowerShell) ──────
+  powershell:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ensure git is available (for gen-fixtures.sh)
+        if: runner.os != 'Windows'
+        run: which git
+      - name: Run PowerShell test suite
+        shell: pwsh
+        run: ./tests/ps1_test.ps1
+
+  # ── zsh/bash/fish on macOS (BSD toolchain differences from Linux) ───────────
+  posix-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - run: nix shell nixpkgs#bats nixpkgs#git -c bats tests/zsh.bats tests/bash.bats
+      - run: nix shell nixpkgs#fish nixpkgs#git -c fish tests/fish_test.fish
+      - run: nix shell nixpkgs#fish nixpkgs#git -c bash tests/cross-shell.sh
+
+  # ── Git Bash / MSYS on Windows — proves caret.bash needs zero modification ──
+  git-bash-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run caret.bash under Git Bash (MSYS), unmodified
+        run: |
+          source caret.bash
+          _caret_prompt_command
+          echo "PS1 after sourcing under Git Bash: $PS1"
+          [ -n "$PS1" ]
+      - name: Zero-fork proof under Git Bash
+        run: |
+          with_path="$(source caret.bash; _caret_prompt_command; printf '%s' "$PS1")"
+          without_path="$(PATH= bash --norc --noprofile -c "source caret.bash; _caret_prompt_command; printf '%s' \"\$PS1\"" 2>&1)"
+          [ "$with_path" = "$without_path" ]
