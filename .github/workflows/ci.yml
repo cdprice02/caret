@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - run: nix flake check
 
   # ── PowerShell (Linux/macOS via pwsh; Windows via built-in PowerShell) ──────
@@ -42,7 +42,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - run: nix shell nixpkgs#bats nixpkgs#git -c bats tests/zsh.bats tests/bash.bats
       - run: nix shell nixpkgs#fish nixpkgs#git -c fish tests/fish_test.fish
       - run: nix shell nixpkgs#fish nixpkgs#git -c bash tests/cross-shell.sh
